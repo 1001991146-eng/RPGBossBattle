@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>קרב בוס במדעי המחשב: הבס את באג הזיכרון</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Heebo & Fira Code -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Heebo:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-slate: #0F172A;
+            --neon-magenta: #EC4899;
+            --neon-cyan: #06B6D4;
+            --amber-gold: #F59E0B;
+        }
+
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: var(--bg-slate);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(236, 72, 153, 0.12), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(6, 182, 212, 0.12), transparent 25%),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.98)),
+                repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(6, 182, 212, 0.05) 40px),
+                repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(6, 182, 212, 0.05) 40px);
+            color: #F8FAFC;
+            overflow-x: hidden;
+        }
+
+        .code-block {
+            font-family: 'Fira Code', monospace;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .ltr-inline {
+            direction: ltr;
+            unicode-bidi: isolate;
+            display: inline-block;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .neon-border-cyan {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+
+        .neon-border-magenta {
+            border-color: var(--neon-magenta);
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.3);
+        }
+
+        .neon-text-cyan {
+            text-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+        }
+
+        .neon-text-magenta {
+            text-shadow: 0 0 10px rgba(236, 72, 153, 0.6);
+        }
+
+        /* Animations */
+        @keyframes floatDragon {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-12px) rotate(2deg); }
+        }
+
+        @keyframes shakeHit {
+            0%, 100% { transform: translateX(0); filter: brightness(1); }
+            20% { transform: translateX(-12px) rotate(-3deg); filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(5); }
+            40% { transform: translateX(12px) rotate(3deg); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-8px, 6px); }
+            40% { transform: translate(8px, -6px); }
+            60% { transform: translate(-6px, -4px); }
+            80% { transform: translate(6px, 4px); }
+        }
+
+        @keyframes laserBeam {
+            0% { transform: scaleX(0); opacity: 1; }
+            50% { transform: scaleX(1); opacity: 1; }
+            100% { transform: scaleX(1); opacity: 0; }
+        }
+
+        .dragon-float {
+            animation: floatDragon 3.5s ease-in-out infinite;
+        }
+
+        .dragon-hit {
+            animation: shakeHit 0.5s ease-in-out;
+        }
+
+        .player-hit-shake {
+            animation: screenShake 0.4s ease-in-out;
+        }
+
+        .hp-bar-transition {
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0F172A;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #06B6D4;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6 select-none">
+
+    <!-- Top Navigation & Status Bar -->
+    <header class="max-w-6xl w-full mx-auto glass-panel rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 border-b-2 border-cyan-500/30">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-cyan-500 flex items-center justify-center font-black text-xl shadow-lg">
+                &lt;/&gt;
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-l from-cyan-400 via-white to-pink-500">
+                    קרב בוס במדעי המחשב
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-400">משימה: הבס את דרקון גלישת המחסנית (Stack Overflow Dragon)</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3 flex-wrap">
+            <!-- Combo Counter -->
+            <div class="glass-panel px-4 py-2 rounded-xl border border-amber-500/40 flex items-center gap-2">
+                <span class="text-amber-400 text-lg">🔥</span>
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase font-bold">רצף פגיעות (Combo)</div>
+                    <div id="combo-display" class="text-base font-black text-amber-400">x0</div>
+                </div>
+            </div>
+
+            <!-- Audio Toggle -->
+            <button id="audio-toggle-btn" onclick="toggleAudio()" class="glass-panel p-3 rounded-xl hover:bg-slate-800 transition border border-slate-700 text-cyan-400 flex items-center gap-2" title="הפעל/השתק צלילים">
+                <span id="audio-icon" class="text-xl">🔊</span>
+                <span class="text-xs font-bold hidden sm:inline" id="audio-label">שמע פעיל</span>
+            </button>
+
+            <!-- Guide / Instructions Toggle -->
+            <button onclick="toggleGuideModal(true)" class="glass-panel hover:bg-cyan-950/50 text-cyan-300 font-bold text-xs sm:text-sm px-4 py-3 rounded-xl border border-cyan-500/40 shadow-lg transition transform hover:scale-105 flex items-center gap-2" title="הוראות ומדריך למשחק">
+                <span>📖</span>
+                <span>מדריך והוראות</span>
+            </button>
+
+            <!-- Teacher Dashboard Toggle -->
+            <button onclick="toggleTeacherModal()" class="bg-gradient-to-r from-amber-500 to-pink-600 hover:from-amber-400 hover:to-pink-500 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-lg transition transform hover:scale-105 flex items-center gap-2">
+                <span>📊</span>
+                <span>תצוגת מורה / ניטור פדגוגי</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Battle Arena -->
+    <main id="arena-container" class="max-w-6xl w-full mx-auto flex-grow flex flex-col justify-between gap-4">
+        
+        <!-- Combatants Status & Visuals -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-auto">
+            
+            <!-- Player Card (Right side in RTL) -->
+            <div class="lg:col-span-5 glass-panel rounded-2xl p-5 neon-border-cyan relative overflow-hidden">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-2xl">
+                            👩‍💻
+                        </div>
+                        <div>
+                            <h2 class="font-extrabold text-lg sm:text-xl text-cyan-400 neon-text-cyan">השחקן/ית (את/ה)</h2>
+                            <span class="text-xs bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-md border border-cyan-500/30">מגן המערכת • <span class="ltr-inline">Cyber Developer</span></span>
+                        </div>
+                    </div>
+                    <div class="text-left">
+                        <span id="player-hp-text" class="text-xl font-black text-cyan-400">100/100</span>
+                        <span class="text-xs text-slate-400 block">נקודות חיים (HP)</span>
+                    </div>
+                </div>
+
+                <!-- Player HP Bar -->
+                <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                    <div id="player-hp-bar" class="h-full bg-gradient-to-l from-cyan-400 to-blue-600 rounded-full hp-bar-transition" style="width: 100%;"></div>
+                </div>
+
+                <!-- Battle Log Mini -->
+                <div class="mt-4 bg-slate-900/80 rounded-xl p-3 border border-slate-800 h-24 overflow-y-auto text-xs space-y-1.5" id="combat-log">
+                    <div class="text-cyan-400">⚡ המערכת מוכנה! בחר/י מתקפה אלגוריתמית כדי לפגוע בדרקון.</div>
+                </div>
+            </div>
+
+            <!-- Center VS & Visual Effects -->
+            <div class="lg:col-span-2 flex flex-col items-center justify-center relative py-2">
+                <div id="laser-effect" class="hidden absolute w-full h-2 bg-gradient-to-r from-pink-500 via-cyan-300 to-pink-500 rounded-full shadow-[0_0_20px_#06B6D4] z-20"></div>
+                <div class="w-16 h-16 rounded-full glass-panel border-2 border-amber-500/50 flex items-center justify-center font-black text-2xl text-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.3)]">
+                    VS
+                </div>
+                <div id="turn-indicator" class="mt-3 text-xs font-bold text-slate-300 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700 text-center">
+                    תורך לתקוף!
+                </div>
+            </div>
+
+            <!-- Boss Card (Left side in RTL) -->
+            <div class="lg:col-span-5 glass-panel rounded-2xl p-5 neon-border-magenta relative overflow-hidden">
+                <div class="flex justify-between items-center mb-3">
+                    <div>
+                        <h2 class="font-extrabold text-lg sm:text-xl text-pink-400 neon-text-magenta">היריב: דרקון גלישת המחסנית</h2>
+                        <span class="text-xs bg-pink-500/20 text-pink-300 px-2 py-0.5 rounded-md border border-pink-500/30">בוס: <span class="ltr-inline">StackOverflowException</span></span>
+                    </div>
+                    <div class="text-left">
+                        <span id="boss-hp-text" class="text-xl font-black text-pink-400">100/100</span>
+                        <span class="text-xs text-slate-400 block">נקודות חיים (HP)</span>
+                    </div>
+                </div>
+
+                <!-- Boss HP Bar -->
+                <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-700 mb-4">
+                    <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 rounded-full hp-bar-transition" style="width: 100%;"></div>
+                </div>
+
+                <!-- Animated SVG Boss -->
+                <div class="flex justify-center items-center py-2 relative">
+                    <div id="boss-sprite" class="dragon-float w-40 h-40 sm:w-48 sm:h-48 relative flex items-center justify-center">
+                        <!-- Custom Retro Sci-Fi Dragon SVG -->
+                        <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-[0_0_15px_rgba(236,72,153,0.6)]">
+                            <!-- Aura -->
+                            <circle cx="100" cy="100" r="80" fill="none" stroke="#EC4899" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.5"/>
+                            <!-- Wings -->
+                            <path d="M55 95 L15 55 L35 105 L10 120 L55 125 Z" fill="#831843" stroke="#EC4899" stroke-width="2"/>
+                            <path d="M145 95 L185 55 L165 105 L190 120 L145 125 Z" fill="#831843" stroke="#EC4899" stroke-width="2"/>
+                            <!-- Dragon Body / Stack Frames -->
+                            <rect x="68" y="115" width="64" height="14" rx="4" fill="#1E293B" stroke="#06B6D4" stroke-width="2"/>
+                            <text x="100" y="125" font-size="8" fill="#06B6D4" text-anchor="middle" font-family="monospace">FRAME_03</text>
+                            <rect x="64" y="132" width="72" height="14" rx="4" fill="#1E293B" stroke="#06B6D4" stroke-width="2"/>
+                            <text x="100" y="142" font-size="8" fill="#06B6D4" text-anchor="middle" font-family="monospace">FRAME_02</text>
+                            <rect x="60" y="149" width="80" height="14" rx="4" fill="#1E293B" stroke="#EC4899" stroke-width="2"/>
+                            <text x="100" y="159" font-size="8" fill="#EC4899" text-anchor="middle" font-family="monospace">OVERFLOW!</text>
+                            <!-- Dragon Head -->
+                            <path d="M65 85 L80 45 L100 65 L120 45 L135 85 L120 110 L80 110 Z" fill="#31102F" stroke="#EC4899" stroke-width="3"/>
+                            <!-- Horns -->
+                            <path d="M78 50 L62 22 L86 44 Z" fill="#F59E0B"/>
+                            <path d="M122 50 L138 22 L114 44 Z" fill="#F59E0B"/>
+                            <!-- Glowing Eyes -->
+                            <polygon points="78,78 92,84 78,88" fill="#06B6D4"/>
+                            <polygon points="122,78 108,84 122,88" fill="#06B6D4"/>
+                            <!-- Snout & Teeth -->
+                            <path d="M85 96 L115 96 L108 106 L92 106 Z" fill="#EC4899"/>
+                            <polygon points="90,96 94,103 98,96" fill="#FFF"/>
+                            <polygon points="102,96 106,103 110,96" fill="#FFF"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player Action Deck -->
+        <section class="glass-panel rounded-2xl p-4 sm:p-5 border-t-2 border-pink-500/30">
+            <h3 class="text-sm font-bold text-slate-300 mb-3 flex items-center gap-2">
+                <span class="text-pink-400">⚔️</span>
+                <span>בחר/י פעולה לביצוע (כל מתקפה מזמנת אתגר קוד ברמת בגרות):</span>
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Action 1: Recursion & Stack -->
+                <button onclick="openQuestionModal('stack')" class="action-btn group glass-panel hover:bg-pink-950/40 p-4 rounded-xl border border-pink-500/40 hover:border-pink-400 transition-all text-right flex items-start gap-3 transform hover:-translate-y-1">
+                    <div class="w-12 h-12 rounded-lg bg-pink-500/20 text-pink-400 flex items-center justify-center text-2xl shrink-0 group-hover:scale-110 transition">
+                        🌀
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-pink-300 text-base">מכה רקורסיבית</div>
+                        <div class="text-xs text-slate-400 mt-1">מחסנית (Stack), תנאי עצירה ומעקב קריאות.</div>
+                        <div class="mt-2 inline-block text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">נזק: 25 HP</div>
+                    </div>
+                </button>
+
+                <!-- Action 2: Queue FIFO -->
+                <button onclick="openQuestionModal('queue')" class="action-btn group glass-panel hover:bg-cyan-950/40 p-4 rounded-xl border border-cyan-500/40 hover:border-cyan-400 transition-all text-right flex items-start gap-3 transform hover:-translate-y-1">
+                    <div class="w-12 h-12 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-2xl shrink-0 group-hover:scale-110 transition">
+                        🛡️
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-cyan-300 text-base">מגן תור (<span class="ltr-inline">FIFO</span>)</div>
+                        <div class="text-xs text-slate-400 mt-1">מבנה נתונים תור (<span class="ltr-inline">Queue</span>), הוצאה והכנסה בסדר קלט.</div>
+                        <div class="mt-2 inline-block text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">נזק: 25 HP</div>
+                    </div>
+                </button>
+
+                <!-- Action 3: Big-O Complexity -->
+                <button onclick="openQuestionModal('bigo')" class="action-btn group glass-panel hover:bg-amber-950/40 p-4 rounded-xl border border-amber-500/40 hover:border-amber-400 transition-all text-right flex items-start gap-3 transform hover:-translate-y-1">
+                    <div class="w-12 h-12 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl shrink-0 group-hover:scale-110 transition">
+                        ⚡
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-amber-300 text-base">ניתוח סיבוכיות</div>
+                        <div class="text-xs text-slate-400 mt-1">יעילות זמן ריצה <span class="ltr-inline">Big-O</span>: זיהוי <span class="ltr-inline">O(1)</span>, <span class="ltr-inline">O(n)</span>, <span class="ltr-inline">O(n²)</span>.</div>
+                        <div class="mt-2 inline-block text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">נזק: 25 HP</div>
+                    </div>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- WELCOME & GAME GUIDE MODAL (Shown on start & accessible anytime) -->
+    <div id="guide-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="glass-panel max-w-3xl w-full rounded-3xl p-6 sm:p-8 border-2 border-cyan-500/60 shadow-[0_0_40px_rgba(6,182,212,0.25)] max-h-[92vh] overflow-y-auto bg-slate-900/95">
+            <!-- Header -->
+            <div class="flex items-center justify-between border-b border-slate-700 pb-4 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-pink-600 flex items-center justify-center text-2xl shadow-lg">
+                        📖
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black bg-clip-text text-transparent bg-gradient-to-l from-cyan-400 via-white to-pink-400">
+                            ברוכים הבאים לזירת הקרב האלגוריתמית!
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400">מדריך לשחקן/ית • הכנה חווייתית לבגרות במדעי המחשב</p>
+                    </div>
+                </div>
+                <button onclick="toggleGuideModal(false)" class="text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+                    ✕ סגור
+                </button>
+            </div>
+
+            <!-- Storyline -->
+            <div class="bg-slate-950/80 border border-pink-500/30 rounded-2xl p-4 mb-5 space-y-3">
+                <div>
+                    <h3 class="text-sm font-extrabold text-pink-400 mb-1 flex items-center gap-2">
+                        <span>🐉</span>
+                        <span>נגד מי נלחמים?</span>
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        את/ה משחק/ת בתור <strong>מגן המערכת (צד ימין)</strong> ונלחם/ת נגד <strong>הבוס: דרקון גלישת המחסנית (צד שמאל)</strong> – מפלצת וירטואלית המייצגת קריסת זיכרון (<span class="ltr-inline text-pink-300">StackOverflowException</span>).
+                    </p>
+                </div>
+                <div class="border-t border-slate-800 pt-2.5">
+                    <h3 class="text-sm font-extrabold text-cyan-400 mb-1 flex items-center gap-2">
+                        <span>❤️</span>
+                        <span>איך מנוהלות הנקודות (100/100 HP)?</span>
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        לכל צד יש מד חיים (<span class="ltr-inline">HP</span>) שמתחיל ב-<strong>100 נקודות</strong>:
+                        <br>• <strong>תשובה נכונה:</strong> הדרקון מאבד <strong>25 נקודות</strong> (<span class="ltr-inline">100 → 75 → 50 → 25 → 0</span>). 4 תשובות נכונות מביסות אותו!
+                        <br>• <strong>תשובה שגויה:</strong> את/ה מאבד/ת <strong>25 נקודות</strong>. אם מד החיים שלך יגיע ל-0, הדרקון ינצח.
+                    </p>
+                </div>
+            </div>
+
+            <!-- How to Play Steps -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                <div class="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700">
+                    <div class="text-cyan-400 font-black text-sm mb-1">1. בחירת מתקפה ⚔️</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        בתחתית המסך מופיעות 3 מתקפות: <strong>מכה רקורסיבית</strong>, <strong>מגן תור</strong> ו<strong>ניתוח סיבוכיות</strong>. בחר/י את הנושא שברצונך לתרגל.
+                    </p>
+                </div>
+                <div class="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700">
+                    <div class="text-amber-400 font-black text-sm mb-1">2. מעקב קוד 🧠</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        קרא/י בעיון את קטע הקוד שיוצג בחלון האתגר, בצע/י מעקב שלב-אחר-שלב ובחר/י את הפלט או הסיבוכיות הנכונה.
+                    </p>
+                </div>
+                <div class="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700">
+                    <div class="text-pink-400 font-black text-sm mb-1">3. ניצחון בקרב 🏆</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        תשובה נכונה מורידה <strong>25 נקודות חיים</strong> לדרקון. טעות גורמת לך לספוג נזק, אך מציגה הסבר מעקב מלא ללמידה!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Quick Cheat Sheet for Students -->
+            <div class="bg-cyan-950/30 border border-cyan-500/30 rounded-2xl p-4 mb-6">
+                <h3 class="text-xs sm:text-sm font-extrabold text-cyan-300 mb-2 flex items-center gap-2">
+                    <span>💡</span>
+                    <span>דף עזר מהיר לפני שנכנסים לזירה:</span>
+                </h3>
+                <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+                    <li><strong>מחסנית (<span class="ltr-inline">Stack - LIFO</span>):</strong> האחרון שנכנס הוא הראשון לצאת (<span class="ltr-inline">Push / Pop</span>).</li>
+                    <li><strong>תור (<span class="ltr-inline">Queue - FIFO</span>):</strong> הראשון שנכנס הוא הראשון לצאת (<span class="ltr-inline">Insert / Remove</span> או <span class="ltr-inline">put / get</span>).</li>
+                    <li><strong>רקורסיה:</strong> חייבת לכלול <strong>תנאי עצירה</strong> (מקרה בסיס) וקידום של הפרמטר לעבר תנאי העצירה.</li>
+                    <li><strong>סיבוכיות (<span class="ltr-inline">Big-O</span>):</strong> לולאות עוקבות מתחברות (<span class="ltr-inline">O(n)</span>), בעוד לולאות מקוננות התלויות ב-<span class="ltr-inline">n</span> מוכפלות (<span class="ltr-inline">O(n²)</span>).</li>
+                </ul>
+            </div>
+
+            <!-- Start Button -->
+            <button onclick="startBattleFromGuide()" class="w-full py-4 rounded-2xl font-black text-base sm:text-lg bg-gradient-to-l from-cyan-500 via-blue-600 to-pink-600 hover:from-cyan-400 hover:to-pink-500 text-white shadow-xl transition transform hover:scale-[1.02] flex items-center justify-center gap-2">
+                <span>🚀</span>
+                <span id="guide-start-btn-text">הבנתי, התחל בקרב!</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- QUESTION MODAL -->
+    <div id="question-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-40 flex items-center justify-center p-4">
+        <div class="glass-panel max-w-2xl w-full rounded-2xl p-6 border-2 border-cyan-500/50 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span id="q-category-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">נושא השאלה</span>
+                    <span class="text-xs text-slate-400">רמת בגרות (C# / Python)</span>
+                </div>
+                <button onclick="closeQuestionModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1 rounded-lg hover:bg-slate-800">
+                    ✕ ביטול
+                </button>
+            </div>
+
+            <!-- Question Text -->
+            <p id="q-prompt" class="text-base sm:text-lg font-bold text-white mb-4 leading-relaxed"></p>
+
+            <!-- Code Snippet Box -->
+            <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 mb-5 overflow-x-auto">
+                <div class="flex justify-between items-center text-[10px] text-slate-500 mb-2 border-b border-slate-800 pb-1">
+                    <span id="q-lang-tag">C# / Python</span>
+                    <span>קטע קוד למעקב</span>
+                </div>
+                <pre id="q-code" class="code-block text-xs sm:text-sm text-cyan-300 leading-relaxed"></pre>
+            </div>
+
+            <!-- Options Grid -->
+            <div id="q-options" class="space-y-3"></div>
+
+            <!-- Feedback & Execution Trace Box (Hidden until answered) -->
+            <div id="q-feedback-box" class="hidden mt-5 rounded-xl p-4 border">
+                <div id="q-feedback-title" class="font-black text-base mb-2"></div>
+                <div id="q-trace-explanation" class="text-sm text-slate-200 leading-relaxed space-y-1"></div>
+                <button onclick="closeQuestionModal()" class="mt-4 w-full py-3 rounded-xl font-extrabold text-sm bg-gradient-to-l from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-lg transition">
+                    המשך בקרב ⚔️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER / VICTORY MODAL -->
+    <div id="endgame-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-lg z-50 flex items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-8 text-center border-2 border-amber-500/50 shadow-2xl">
+            <div id="endgame-icon" class="text-6xl mb-4">🏆</div>
+            <h2 id="endgame-title" class="text-3xl font-black mb-2 bg-clip-text text-transparent bg-gradient-to-l from-amber-300 via-white to-cyan-400">
+                ניצחון אלגוריתמי!
+            </h2>
+            <p id="endgame-subtitle" class="text-slate-300 text-sm mb-6 leading-relaxed"></p>
+            
+            <div class="grid grid-cols-2 gap-3 mb-6 text-center">
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                    <div class="text-xs text-slate-400">דיוק תשובות</div>
+                    <div id="endgame-accuracy" class="text-xl font-black text-cyan-400">100%</div>
+                </div>
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                    <div class="text-xs text-slate-400">שיא רצף (Combo)</div>
+                    <div id="endgame-max-combo" class="text-xl font-black text-amber-400">x4</div>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="w-full py-3.5 rounded-xl font-black text-base bg-gradient-to-r from-pink-500 to-cyan-500 hover:from-pink-400 hover:to-cyan-400 text-white shadow-lg transition transform hover:scale-105">
+                שחק/י שוב 🔄
+            </button>
+        </div>
+    </div>
+
+    <!-- TEACHER PEDAGOGICAL DASHBOARD MODAL -->
+    <div id="teacher-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="glass-panel max-w-4xl w-full rounded-2xl p-6 border-2 border-amber-500/50 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-4 mb-5">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-black text-amber-400 flex items-center gap-2">
+                        <span>📊</span>
+                        <span>תצוגת מורה / ניטור פדגוגי (Formative Assessment)</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">נתוני ביצוע בזמן אמת, מיפוי תפיסות שגויות ועיגון פדגוגי (UDL & SAMR)</p>
+                </div>
+                <button onclick="toggleTeacherModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-sm font-bold">
+                    ✕ סגור תצוגה
+                </button>
+            </div>
+
+            <!-- Live Session Telemetry -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                <div class="bg-slate-900/90 p-4 rounded-xl border border-cyan-500/30">
+                    <div class="text-xs text-slate-400">שליטה במחסנית ורקורסיה</div>
+                    <div id="stat-stack" class="text-2xl font-black text-cyan-400 mt-1">טרם נמדד</div>
+                    <div class="text-[11px] text-slate-500 mt-1">זיהוי תנאי עצירה ומעקב Call Stack</div>
+                </div>
+                <div class="bg-slate-900/90 p-4 rounded-xl border border-pink-500/30">
+                    <div class="text-xs text-slate-400">שליטה בתור (Queue - FIFO)</div>
+                    <div id="stat-queue" class="text-2xl font-black text-pink-400 mt-1">טרם נמדד</div>
+                    <div class="text-[11px] text-slate-500 mt-1">שמירה על סדר הכנסה והוצאה</div>
+                </div>
+                <div class="bg-slate-900/90 p-4 rounded-xl border border-amber-500/30">
+                    <div class="text-xs text-slate-400">שליטה בסיבוכיות (Big-O)</div>
+                    <div id="stat-bigo" class="text-2xl font-black text-amber-400 mt-1">טרם נמדד</div>
+                    <div class="text-[11px] text-slate-500 mt-1">ניתוח לולאות מקוננות ולינאריות</div>
+                </div>
+            </div>
+
+            <!-- Pedagogical Frameworks & Misconceptions -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+                <!-- Misconceptions Diagnosis -->
+                <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-700">
+                    <h3 class="font-extrabold text-pink-400 mb-2 flex items-center gap-2">
+                        <span>🔍</span>
+                        <span>מיפוי תפיסות שגויות נפוצות (Misconceptions)</span>
+                    </h3>
+                    <ul class="space-y-2 text-xs text-slate-300 leading-relaxed list-disc list-inside">
+                        <li><strong class="text-white">מחסנית ורקורסיה:</strong> בלבול בין סדר הפעולות לפני הקריאה הרקורסיבית (ירידה בעץ) לבין הפעולות אחריה (עלייה וחזרה מהמחסנית), או השמטת תנאי עצירה.</li>
+                        <li><strong class="text-white">תור (FIFO):</strong> התייחסות לתור כאל מחסנית (שליפת האיבר האחרון שהוכנס במקום הראשון).</li>
+                        <li><strong class="text-white">יעילות זמן ריצה:</strong> מחשבה שכל שתי לולאות בקוד הן בהכרח O(n²), גם כאשר הן עוקבות (Sequential) ולא מקוננות (Nested).</li>
+                    </ul>
+                </div>
+
+                <!-- UDL & SAMR Alignment -->
+                <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-700">
+                    <h3 class="font-extrabold text-cyan-400 mb-2 flex items-center gap-2">
+                        <span>🎓</span>
+                        <span>עיגון פדגוגי: מודל UDL ו-SAMR</span>
+                    </h3>
+                    <div class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                        <p><strong class="text-amber-400">UDL (עיצוב אוניברסלי ללמידה):</strong></p>
+                        <ul class="list-disc list-inside space-y-1 mr-2">
+                            <li><strong>מעורבות (Engagement):</strong> משחוק (Gamification) מבוסס קרבות RPG, רצפי הצלחה ומשוב מיידי להפחתת חרדת מבחנים.</li>
+                            <li><strong>ייצוג (Representation):</strong> שילוב קוד ב-C# ו-Python לצד טבלאות מעקב שלב-אחר-שלב.</li>
+                        </ul>
+                        <p class="pt-1"><strong class="text-amber-400">SAMR (שילוב טכנולוגיה):</strong> רמת <em>Redefinition / Modification</em> – הפיכת דף עבודה סטטי להערכה מעצבת דינמית המגיבה לטעויות בזמן אמת.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. WEB AUDIO API SYNTHESIZER (Zero External Assets)
+           ========================================================================== */
+        let audioCtx = null;
+        let isAudioEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleAudio() {
+            isAudioEnabled = !isAudioEnabled;
+            const icon = document.getElementById('audio-icon');
+            const label = document.getElementById('audio-label');
+            if (isAudioEnabled) {
+                initAudio();
+                icon.textContent = '🔊';
+                label.textContent = 'שמע פעיל';
+            } else {
+                icon.textContent = '🔇';
+                label.textContent = 'מושתק';
+            }
+        }
+
+        // Sound 1: Attack Laser / Sword Pulse
+        function playAttackSound() {
+            if (!isAudioEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(880, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.35);
+            
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(now);
+            osc.stop(now + 0.35);
+        }
+
+        // Sound 2: Player Hit (Low Buzz Warning)
+        function playPlayerHitSound() {
+            if (!isAudioEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.linearRampToValueAtTime(65, now + 0.4);
+            
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(now);
+            osc.stop(now + 0.4);
+        }
+
+        // Sound 3: Boss Defeat & Victory Chord + Confetti Sweep
+        function playVictorySound() {
+            if (!isAudioEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                
+                gain.gain.setValueAtTime(0.2, now + idx * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.1 + 0.8);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now + idx * 0.1);
+                osc.stop(now + idx * 0.1 + 0.8);
+            });
+        }
+
+        /* ==========================================================================
+           2. BAGRUT-LEVEL QUESTION BANK (C# / Python Curriculum)
+           ========================================================================== */
+        const questionBank = {
+            stack: [
+                {
+                    category: "מחסנית ורקורסיה (Stack & Recursion)",
+                    lang: "C# / Python",
+                    prompt: "הביטו בפעולה הרקורסיבית הבאה. מה יקרה כאשר נזמן אותה עם הערך n = 4?",
+                    code: `// C#
+public static int Mystery(int n) {
+    if (n == 0) 
+        return 1;
+    return n * Mystery(n + 1);
+}
+
+# Python
+def mystery(n):
+    if n == 0:
+        return 1
+    return n * mystery(n + 1)`,
+                    options: [
+                        "תתרחש שגיאת גלישת מחסנית (Stack Overflow) עקב רקורסיה אינסופית",
+                        "הפעולה תחזיר את הערך 24 (עצרת של 4)",
+                        "הפעולה תחזיר 1 מיד",
+                        "תתרחש שגיאת קומפילציה (Syntax Error)"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>מעקב הרצה:</strong><br>
+                    1. הזימון מתחיל עם <code class="ltr-inline">n = 4</code>. התנאי <code class="ltr-inline">n == 0</code> אינו מתקיים.<br>
+                    2. הפעולה קוראת לעצמה עם <code class="ltr-inline">n + 1</code> כלומר <code class="ltr-inline">Mystery(5)</code>, ואז <code class="ltr-inline">Mystery(6)</code> וכן הלאה.<br>
+                    3. הערך של <code class="ltr-inline">n</code> מתרחק מתנאי העצירה (0) במקום להתקרב אליו, ולכן מחסנית הקריאות (<span class="ltr-inline">Call Stack</span>) מתמלאת עד לקריסה!`
+                },
+                {
+                    category: "מעקב מחסנית (Call Stack Tracing)",
+                    lang: "C# / Python",
+                    prompt: "נתון קטע הקוד הבא המבצע פעולות על מחסנית שלמים s. מה יודפס בסיום ההרצה?",
+                    code: `// C#
+Stack<int> s = new Stack<int>();
+s.Push(10);
+s.Push(20);
+s.Push(30);
+int x = s.Pop();
+s.Push(40);
+Console.WriteLine(s.Pop() + " " + s.Top());
+
+# Python (רשימה כמחסנית)
+s = []
+s.append(10); s.append(20); s.append(30)
+x = s.pop()
+s.append(40)
+print(s.pop(), s[-1])`,
+                    options: [
+                        "<span class='ltr-inline'>40 20</span>",
+                        "<span class='ltr-inline'>30 20</span>",
+                        "<span class='ltr-inline'>40 10</span>",
+                        "<span class='ltr-inline'>10 20</span>"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>מעקב מחסנית (<span class="ltr-inline">LIFO</span> - אחרון נכנס, ראשון יוצא):</strong><br>
+                    1. לאחר שלוש הכנסות, המחסנית מלמטה למעלה: <code class="ltr-inline">[10, 20, 30]</code> (30 בראש).<br>
+                    2. הפעולה <code class="ltr-inline">Pop()</code> שולפת את 30. כעת בראש המחסנית נמצא <code class="ltr-inline">20</code>.<br>
+                    3. הפעולה <code class="ltr-inline">Push(40)</code> מכניסה את 40 לראש: <code class="ltr-inline">[10, 20, 40]</code>.<br>
+                    4. בהדפסה: <code class="ltr-inline">Pop()</code> שולף ומדפיס <strong class="ltr-inline">40</strong>, ו-<code class="ltr-inline">Top()</code> מציץ לאיבר שמתחתיו ומדפיס <strong class="ltr-inline">20</strong>.`
+                },
+                {
+                    category: "רקורסיה (Recursion Tracing)",
+                    lang: "C# / Python",
+                    prompt: "מה יהיה הפלט של הפעולה הרקורסיבית הבאה עבור הזימון PrintDigits(123)?",
+                    code: `// C#
+public static void PrintDigits(int n) {
+    if (n < 10) {
+        Console.Write(n + " ");
+        return;
+    }
+    PrintDigits(n / 10);
+    Console.Write((n % 10) + " ");
+}`,
+                    options: [
+                        "<span class='ltr-inline'>1 2 3</span>",
+                        "<span class='ltr-inline'>3 2 1</span>",
+                        "<span class='ltr-inline'>123</span>",
+                        "<span class='ltr-inline'>3 12</span>"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>מעקב עץ קריאות:</strong><br>
+                    1. <code class="ltr-inline">PrintDigits(123)</code> קורא ל-<code class="ltr-inline">PrintDigits(12)</code> לפני ההדפסה.<br>
+                    2. <code class="ltr-inline">PrintDigits(12)</code> קורא ל-<code class="ltr-inline">PrintDigits(1)</code> לפני ההדפסה.<br>
+                    3. ב-<code class="ltr-inline">n = 1</code> מתקיים תנאי העצירה: מודפס <strong class="ltr-inline">1</strong>.<br>
+                    4. בחזרה מהרקורסיה (פתיחת המחסנית): מודפס <code class="ltr-inline">12 % 10</code> (<strong class="ltr-inline">2</strong>), ואז <code class="ltr-inline">123 % 10</code> (<strong class="ltr-inline">3</strong>). הפלט: <strong class="ltr-inline">1 2 3</strong>.`
+                }
+            ],
+            queue: [
+                {
+                    category: "ניהול תור (Queue - FIFO)",
+                    lang: "C# / Python",
+                    prompt: "נתון תור ריק q. מה יהיה הפלט בסיום ביצוע סדרת הפעולות הבאה?",
+                    code: `// C#
+Queue<int> q = new Queue<int>();
+q.Insert(5);
+q.Insert(8);
+q.Insert(12);
+int a = q.Remove();
+q.Insert(a + 2);
+Console.WriteLine(q.Head() + " , " + q.Remove());
+
+# Python (queue.Queue)
+q = queue.Queue()
+q.put(5); q.put(8); q.put(12)
+a = q.get()
+q.put(a + 2)
+print(q.queue[0], ",", q.get())`,
+                    options: [
+                        "<span class='ltr-inline'>8 , 8</span>",
+                        "<span class='ltr-inline'>8 , 12</span>",
+                        "<span class='ltr-inline'>7 , 8</span>",
+                        "<span class='ltr-inline'>5 , 8</span>"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>מעקב תור (<span class="ltr-inline">FIFO</span> - ראשון נכנס, ראשון יוצא):</strong><br>
+                    1. הכנסת 5, 8, 12 -> התור מראש לזנב: <code class="ltr-inline">[5, 8, 12]</code> (5 בראש).<br>
+                    2. <code class="ltr-inline">Remove()</code> מוציא את הראש (5) ושומר ב-<code class="ltr-inline">a</code>. כעת בראש התור נמצא <strong class="ltr-inline">8</strong>.<br>
+                    3. <code class="ltr-inline">Insert(5 + 2)</code> מכניס 7 לסוף התור: <code class="ltr-inline">[8, 12, 7]</code>.<br>
+                    4. <code class="ltr-inline">Head()</code> מציץ לראש התור בלי להוציא (<strong class="ltr-inline">8</strong>), ואז <code class="ltr-inline">Remove()</code> מוציא את אותו ראש (<strong class="ltr-inline">8</strong>).`
+                },
+                {
+                    category: "אלגוריתמים על תור (Queue)",
+                    lang: "C#",
+                    prompt: "תלמיד כתב פעולה שאמורה לספור כמה איברים יש בתור q מבלי לאבד אותם. מהי השגיאה הלוגית בקוד?",
+                    code: `public static int CountQueue(Queue<int> q) {
+    int count = 0;
+    while (!q.IsEmpty()) {
+        int x = q.Remove();
+        count++;
+    }
+    return count;
+}`,
+                    options: [
+                        "התור המקורי q נותר ריק לחלוטין בסיום הפעולה (לא שוחזר בעזרת תור עזר)",
+                        "התנאי בלולאה הפוך וגורם ללולאה אינסופית",
+                        "הפעולה Remove() אינה מסירה איברים מהתור",
+                        "אי אפשר להשתמש במשתנה count בתוך לולאת while"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>הסבר פדגוגי:</strong><br>
+                    בבגרות במדעי המחשב, תור הוא מבנה נתונים הנהרס בעת סריקה (<code class="ltr-inline">Remove</code> מוציא את האיברים לצמיתות).<br>
+                    כדי לשמור על התור המקורי, חובה להעביר את האיברים לתור עזר <code class="ltr-inline">temp</code> תוך כדי הספירה, ובסיום להחזירם חזרה מ-<code class="ltr-inline">temp</code> ל-<code class="ltr-inline">q</code>.`
+                }
+            ],
+            bigo: [
+                {
+                    category: "סיבוכיות זמן ריצה (Big-O)",
+                    lang: "C# / Python",
+                    prompt: "מהי סיבוכיות זמן הריצה (במקרה הגרוע) של קטע הקוד הבא, כאשר n הוא גודל המערך arr?",
+                    code: `// C#
+int sum = 0;
+for (int i = 0; i < n; i++) {
+    sum += arr[i];
+}
+for (int j = 0; j < n; j++) {
+    Console.WriteLine(arr[j]);
+}
+
+# Python
+total = sum(arr)
+for item in arr:
+    print(item)`,
+                    options: [
+                        "<span class='ltr-inline'>O(n)</span> - סיבוכיות לינארית",
+                        "<span class='ltr-inline'>O(n²)</span> - סיבוכיות ריבועית",
+                        "<span class='ltr-inline'>O(1)</span> - סיבוכיות קבועה",
+                        "<span class='ltr-inline'>O(log n)</span> - סיבוכיות לוגריתמית"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>ניתוח סיבוכיות:</strong><br>
+                    1. הלולאה הראשונה רצה <code class="ltr-inline">n</code> פעמים -> <code class="ltr-inline">O(n)</code>.<br>
+                    2. הלולאה השנייה אינה מקוננת בתוכה, אלא מתבצעת <strong>אחריה</strong> <code class="ltr-inline">n</code> פעמים -> <code class="ltr-inline">O(n)</code>.<br>
+                    3. סך הכל מתבצעות <code class="ltr-inline">2n</code> פעולות. בסיבוכיות אסימפטוטית מתעלמים מקבועים ולכן הסיבוכיות היא <strong class="ltr-inline">O(n)</strong>.`
+                },
+                {
+                    category: "סיבוכיות לולאות מקוננות (Big-O)",
+                    lang: "C# / Python",
+                    prompt: "מהי סיבוכיות זמן הריצה של הפעולה הבאה כפונקציה של n?",
+                    code: `// C#
+public static int CalcPairs(int n) {
+    int count = 0;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < 100; j++) {
+            count++;
+        }
+    }
+    return count;
+}`,
+                    options: [
+                        "<span class='ltr-inline'>O(n)</span> - מכיוון שהלולאה הפנימית רצה מספר קבוע של פעמים (100)",
+                        "<span class='ltr-inline'>O(n²)</span> - מכיוון שיש שתי לולאות מקוננות",
+                        "<span class='ltr-inline'>O(1)</span> - מכיוון שהתוצאה תמיד קבועה",
+                        "<span class='ltr-inline'>O(100^n)</span> - סיבוכיות מעריכית"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>מלכודת בגרות קלאסית!</strong><br>
+                    1. הלולאה החיצונית תלויה בקלט <code class="ltr-inline">n</code> ורצה <code class="ltr-inline">n</code> פעמים.<br>
+                    2. הלולאה הפנימית רצה תמיד <strong>100</strong> פעמים (ערך קבוע שאינו תלוי ב-<code class="ltr-inline">n</code>).<br>
+                    3. סך האיטרציות הוא <code class="ltr-inline">100 * n</code>, כלומר סיבוכיות לינארית <strong class="ltr-inline">O(n)</strong>.`
+                },
+                {
+                    category: "סיבוכיות ריבועית (Big-O)",
+                    lang: "C# / Python",
+                    prompt: "מהי סיבוכיות זמן הריצה של הפעולה הבאה הבודקת האם יש איברים כפולים במערך בגודל n?",
+                    code: `// C#
+public static bool HasDuplicates(int[] arr) {
+    for (int i = 0; i < arr.Length; i++) {
+        for (int j = i + 1; j < arr.Length; j++) {
+            if (arr[i] == arr[j])
+                return true;
+        }
+    }
+    return false;
+}`,
+                    options: [
+                        "<span class='ltr-inline'>O(n²)</span>",
+                        "<span class='ltr-inline'>O(n)</span>",
+                        "<span class='ltr-inline'>O(n log n)</span>",
+                        "<span class='ltr-inline'>O(1)</span>"
+                    ],
+                    correctIndex: 0,
+                    trace: `<strong>ניתוח סדרה חשבונית:</strong><br>
+                    עבור כל איבר <code class="ltr-inline">i</code>, הלולאה הפנימית סורקת את שאר האיברים במערך.<br>
+                    מספר ההשוואות במקרה הגרוע הוא <code class="ltr-inline">(n-1) + (n-2) + ... + 1 = n(n-1)/2</code>.<br>
+                    הביטוי הדומיננטי הוא <code class="ltr-inline">n²</code>, ולכן הסיבוכיות היא <strong class="ltr-inline">O(n²)</strong>.`
+                }
+            ]
+        };
+
+        /* ==========================================================================
+           3. GAME STATE & TELEMETRY
+           ========================================================================== */
+        let gameState = {
+            playerHP: 100,
+            bossHP: 100,
+            combo: 0,
+            maxCombo: 0,
+            totalAnswered: 0,
+            totalCorrect: 0,
+            currentQuestion: null,
+            currentTopic: null,
+            questionAnswered: false,
+            usedIndices: { stack: [], queue: [], bigo: [] },
+            telemetry: {
+                stack: { asked: 0, correct: 0 },
+                queue: { asked: 0, correct: 0 },
+                bigo: { asked: 0, correct: 0 }
+            }
+        };
+
+        function addCombatLog(message, colorClass = "text-slate-300") {
+            const log = document.getElementById('combat-log');
+            const entry = document.createElement('div');
+            entry.className = colorClass;
+            entry.innerHTML = message;
+            log.prepend(entry);
+        }
+
+        function updateUI() {
+            // Update HP Bars & Text
+            document.getElementById('player-hp-text').textContent = `${Math.max(0, gameState.playerHP)}/100`;
+            document.getElementById('player-hp-bar').style.width = `${Math.max(0, gameState.playerHP)}%`;
+
+            document.getElementById('boss-hp-text').textContent = `${Math.max(0, gameState.bossHP)}/100`;
+            document.getElementById('boss-hp-bar').style.width = `${Math.max(0, gameState.bossHP)}%`;
+
+            // Update Combo
+            document.getElementById('combo-display').textContent = `x${gameState.combo}`;
+
+            // Update Teacher Dashboard Stats
+            ['stack', 'queue', 'bigo'].forEach(topic => {
+                const stat = gameState.telemetry[topic];
+                const el = document.getElementById(`stat-${topic}`);
+                if (stat.asked === 0) {
+                    el.textContent = "טרם נמדד";
+                } else {
+                    const pct = Math.round((stat.correct / stat.asked) * 100);
+                    el.textContent = `${pct}% (${stat.correct}/${stat.asked})`;
+                }
+            });
+        }
+
+        /* ==========================================================================
+           4. COMBAT & MODAL FLOW
+           ========================================================================== */
+        function openQuestionModal(topic) {
+            if (gameState.bossHP <= 0 || gameState.playerHP <= 0) return;
+            initAudio();
+
+            gameState.currentTopic = topic;
+            gameState.questionAnswered = false;
+
+            const pool = questionBank[topic];
+            let available = pool.map((_, i) => i).filter(i => !gameState.usedIndices[topic].includes(i));
+            if (available.length === 0) {
+                gameState.usedIndices[topic] = [];
+                available = pool.map((_, i) => i);
+            }
+            const chosenIdx = available[Math.floor(Math.random() * available.length)];
+            gameState.usedIndices[topic].push(chosenIdx);
+
+            const q = pool[chosenIdx];
+            gameState.currentQuestion = q;
+
+            // Populate Modal
+            document.getElementById('q-category-badge').textContent = q.category;
+            document.getElementById('q-lang-tag').textContent = q.lang;
+            document.getElementById('q-prompt').textContent = q.prompt;
+            document.getElementById('q-code').textContent = q.code;
+
+            const optionsContainer = document.getElementById('q-options');
+            optionsContainer.innerHTML = '';
+
+            q.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-right p-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400 transition flex items-center gap-3 text-sm font-semibold text-slate-100";
+                btn.innerHTML = `
+                    <span class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-xs font-black text-cyan-400 shrink-0">
+                        ${['א', 'ב', 'ג', 'ד'][idx]}
+                    </span>
+                    <span>${optText}</span>
+                `;
+                btn.onclick = () => submitAnswer(idx, btn);
+                optionsContainer.appendChild(btn);
+            });
+
+            document.getElementById('q-feedback-box').classList.add('hidden');
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function submitAnswer(selectedIndex, clickedBtn) {
+            if (gameState.questionAnswered) return;
+            gameState.questionAnswered = true;
+
+            const q = gameState.currentQuestion;
+            const topic = gameState.currentTopic;
+            const isCorrect = (selectedIndex === q.correctIndex);
+
+            gameState.totalAnswered++;
+            gameState.telemetry[topic].asked++;
+
+            const optionButtons = document.getElementById('q-options').querySelectorAll('button');
+            optionButtons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-slate-800', 'hover:border-cyan-400');
+                if (idx === q.correctIndex) {
+                    btn.classList.add('bg-emerald-950/80', 'border-emerald-400', 'text-emerald-200');
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-200');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            const feedbackBox = document.getElementById('q-feedback-box');
+            const feedbackTitle = document.getElementById('q-feedback-title');
+            const traceExp = document.getElementById('q-trace-explanation');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-950/50', 'border-emerald-500', 'bg-rose-950/50', 'border-rose-500');
+
+            if (isCorrect) {
+                gameState.totalCorrect++;
+                gameState.telemetry[topic].correct++;
+                gameState.combo++;
+                if (gameState.combo > gameState.maxCombo) gameState.maxCombo = gameState.combo;
+
+                const damage = 25;
+                gameState.bossHP = Math.max(0, gameState.bossHP - damage);
+
+                feedbackBox.classList.add('bg-emerald-950/50', 'border-emerald-500');
+                feedbackTitle.className = "font-black text-base mb-2 text-emerald-400";
+                feedbackTitle.textContent = `🎯 פגיעה קריטית! גרמת ${damage} נזק לדרקון!`;
+
+                triggerBossDamageVisuals();
+                addCombatLog(`⚔️ פגיעה מדויקת בנושא <strong>${q.category}</strong>! הדרקון איבד 25 HP.`, "text-emerald-400");
+            } else {
+                gameState.combo = 0;
+                const playerDamage = 25;
+                gameState.playerHP = Math.max(0, gameState.playerHP - playerDamage);
+
+                feedbackBox.classList.add('bg-rose-950/50', 'border-rose-500');
+                feedbackTitle.className = "font-black text-base mb-2 text-rose-400";
+                feedbackTitle.textContent = `💥 שגיאת זמן ריצה! ספגת ${playerDamage} נזק מהדרקון.`;
+
+                triggerPlayerDamageVisuals();
+                addCombatLog(`🛡️ שגיאה במעקב הקוד! ספגת ${playerDamage} נזק.`, "text-rose-400");
+            }
+
+            traceExp.innerHTML = q.trace;
+            updateUI();
+        }
+
+        function closeQuestionModal() {
+            document.getElementById('question-modal').classList.add('hidden');
+            checkEndGame();
+        }
+
+        function triggerBossDamageVisuals() {
+            playAttackSound();
+            const laser = document.getElementById('laser-effect');
+            const sprite = document.getElementById('boss-sprite');
+
+            laser.classList.remove('hidden');
+            laser.style.animation = 'laserBeam 0.45s ease-out forwards';
+
+            sprite.classList.remove('dragon-float');
+            sprite.classList.add('dragon-hit');
+
+            setTimeout(() => {
+                laser.classList.add('hidden');
+                sprite.classList.remove('dragon-hit');
+                sprite.classList.add('dragon-float');
+            }, 500);
+        }
+
+        function triggerPlayerDamageVisuals() {
+            playPlayerHitSound();
+            const arena = document.getElementById('arena-container');
+            arena.classList.add('player-hit-shake');
+            setTimeout(() => {
+                arena.classList.remove('player-hit-shake');
+            }, 450);
+        }
+
+        function checkEndGame() {
+            if (gameState.bossHP <= 0) {
+                playVictorySound();
+                if (typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 140,
+                        spread: 80,
+                        origin: { y: 0.6 },
+                        colors: ['#EC4899', '#06B6D4', '#F59E0B', '#10B981']
+                    });
+                }
+                showEndModal(true);
+            } else if (gameState.playerHP <= 0) {
+                showEndModal(false);
+            }
+        }
+
+        function showEndModal(isVictory) {
+            const modal = document.getElementById('endgame-modal');
+            const icon = document.getElementById('endgame-icon');
+            const title = document.getElementById('endgame-title');
+            const sub = document.getElementById('endgame-subtitle');
+            const accEl = document.getElementById('endgame-accuracy');
+            const comboEl = document.getElementById('endgame-max-combo');
+
+            const accuracy = gameState.totalAnswered > 0 
+                ? Math.round((gameState.totalCorrect / gameState.totalAnswered) * 100) 
+                : 0;
+
+            accEl.textContent = `${accuracy}%`;
+            comboEl.textContent = `x${gameState.maxCombo}`;
+
+            if (isVictory) {
+                icon.textContent = '🏆';
+                title.textContent = 'הבסת את באג הזיכרון!';
+                sub.textContent = 'כל הכבוד! הוכחת שליטה מרשימה במחסנית, תור, רקורסיה וסיבוכיות זמן ריצה. הזירה נקייה משגיאות!';
+            } else {
+                icon.textContent = '💀';
+                title.textContent = 'גלישת מחסנית (Game Over)';
+                sub.textContent = 'הדרקון הצליח למלא את הזיכרון הפנוי. עברו על טבלאות המעקב ונסו שוב – אתם מוכנים לסיבוב נוסף!';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function resetGame() {
+            gameState.playerHP = 100;
+            gameState.bossHP = 100;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.totalAnswered = 0;
+            gameState.totalCorrect = 0;
+            gameState.usedIndices = { stack: [], queue: [], bigo: [] };
+
+            document.getElementById('combat-log').innerHTML = '<div class="text-cyan-400">⚡ קרב חדש אותחל! בחר/י מתקפה אלגוריתמית.</div>';
+            document.getElementById('endgame-modal').classList.add('hidden');
+            updateUI();
+        }
+
+        function toggleTeacherModal() {
+            const modal = document.getElementById('teacher-modal');
+            modal.classList.toggle('hidden');
+            updateUI();
+        }
+
+        function toggleGuideModal(show) {
+            const modal = document.getElementById('guide-modal');
+            const btnText = document.getElementById('guide-start-btn-text');
+            if (show) {
+                if (gameState.totalAnswered > 0) {
+                    btnText.textContent = 'חזור לקרב ⚔️';
+                } else {
+                    btnText.textContent = 'הבנתי, התחל בקרב! 🚀';
+                }
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function startBattleFromGuide() {
+            initAudio();
+            toggleGuideModal(false);
+        }
+
+        // Initial render
+        updateUI();
+    </script>
+</body>
+</html>
